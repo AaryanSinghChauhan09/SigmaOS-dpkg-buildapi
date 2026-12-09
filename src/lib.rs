@@ -279,7 +279,7 @@ fn parse_dep_alt(s: &str) -> Result<Dep, DepErr> {
 }
 
 /// dpkg version equality (verrevcmp-based, epoch-aware).
-fn version_equal(a: &str, b: &str) -> bool {
+pub fn version_equal(a: &str, b: &str) -> bool {
     verrevcmp(a, b) == 0
 }
 
@@ -307,78 +307,62 @@ fn verrevcmp(a: &str, b: &str) -> i32 {
     verrevcmp_upstream(da, db)
 }
 
+/// Canonical dpkg verrevcmp on upstream/revision strings.
+/// order(): NUL→0, '~'→-1, alphanumerics→ASCII, else→ASCII+256.
 fn verrevcmp_upstream(a: &str, b: &str) -> i32 {
-    let mut ia = a.char_indices().peekable();
-    let mut ib = b.char_indices().peekable();
+    fn order(c: u8) -> i32 {
+        match c {
+            0 => 0,
+            b'~' => -1,
+            c if c.is_ascii_alphanumeric() => c as i32,
+            c => c as i32 + 256,
+        }
+    }
+    let (mut a, mut b) = (a.as_bytes(), b.as_bytes());
     loop {
-        // order: '~' < everything < letters < non-letters? dpkg order:
-        // non-digit vs non-digit: letters sort before non-letters;
-        // digits compared numerically (leading zeros ignored).
-        let ca = ia.peek().map(|(_, c)| *c);
-        let cb = ib.peek().map(|(_, c)| *c);
-        match (ca, cb) {
-            (None, None) => return 0,
-            (None, Some('~')) => return 1,
-            (Some('~'), None) => return -1,
-            (None, _) => return -1,
-            (_, None) => return 1,
-            (Some('~'), Some(_)) => {
-                ia.next();
-                continue;
+        let mut first_diff = 0i32;
+        while a.first().is_some_and(|c| !c.is_ascii_digit())
+            || b.first().is_some_and(|c| !c.is_ascii_digit())
+        {
+            let ac = order(*a.first().unwrap_or(&0));
+            let bc = order(*b.first().unwrap_or(&0));
+            if ac != bc {
+                return if ac < bc { -1 } else { 1 };
             }
-            (Some(_), Some('~')) => {
-                ib.next();
-                continue;
+            if !a.is_empty() {
+                a = &a[1..];
             }
-            (Some(x), Some(y)) if x.is_ascii_digit() && y.is_ascii_digit() => {
-                // numeric run compare by value
-                let sa = take_digits(&mut ia);
-                let sb = take_digits(&mut ib);
-                let na = sa.trim_start_matches('0');
-                let nb = sb.trim_start_matches('0');
-                let c = na.len().cmp(&nb.len()).then_with(|| na.cmp(nb));
-                let c = match c {
-                    std::cmp::Ordering::Less => -1,
-                    std::cmp::Ordering::Equal => 0,
-                    std::cmp::Ordering::Greater => 1,
-                };
-                if c != 0 {
-                    return c;
-                }
-            }
-            (Some(x), Some(y)) => {
-                let fx = x.is_ascii_alphabetic();
-                let fy = y.is_ascii_alphabetic();
-                if fx != fy {
-                    return if fx { -1 } else { 1 };
-                }
-                let c = x.cmp(&y);
-                let c = match c {
-                    std::cmp::Ordering::Less => -1,
-                    std::cmp::Ordering::Equal => 0,
-                    std::cmp::Ordering::Greater => 1,
-                };
-                if c != 0 {
-                    return c;
-                }
-                ia.next();
-                ib.next();
+            if !b.is_empty() {
+                b = &b[1..];
             }
         }
-    }
-}
-
-fn take_digits(it: &mut std::iter::Peekable<std::str::CharIndices>) -> String {
-    let mut s = String::new();
-    while let Some(&(_, c)) = it.peek() {
-        if c.is_ascii_digit() {
-            s.push(c);
-            it.next();
-        } else {
-            break;
+        while a.first() == Some(&b'0') {
+            a = &a[1..];
+        }
+        while b.first() == Some(&b'0') {
+            b = &b[1..];
+        }
+        while a.first().is_some_and(u8::is_ascii_digit) && b.first().is_some_and(u8::is_ascii_digit)
+        {
+            if first_diff == 0 {
+                first_diff = *a.first().unwrap() as i32 - *b.first().unwrap() as i32;
+            }
+            a = &a[1..];
+            b = &b[1..];
+        }
+        if a.first().is_some_and(u8::is_ascii_digit) {
+            return 1;
+        }
+        if b.first().is_some_and(u8::is_ascii_digit) {
+            return -1;
+        }
+        if first_diff != 0 {
+            return if first_diff < 0 { -1 } else { 1 };
+        }
+        if a.is_empty() && b.is_empty() {
+            return 0;
         }
     }
-    s
 }
 
 // ---------------------------------------------------------------------------
@@ -619,4 +603,36 @@ fn finish_level(level: String, ctx: &mut Ctx) -> i32 {
     }
     let _ = writeln!(ctx.out, "{level}");
     0
+}
+
+#[cfg(test)]
+mod version_tests {
+    use super::version_equal;
+
+    #[test]
+    fn arrange_versions_act_eq_assert_dpkg_semantics() {
+        // Equal pairs (dpkg --compare-versions ... eq ...).
+        for (a, b) in [
+            ("1.0", "1.0"),
+            ("1.0-1", "1.0-1"),
+            ("1:2.0-1", "1:2.0-1"),
+            ("1.02", "1.2"),  // leading zeros in digit runs
+            ("1.0-0", "1.0"), // all-zero revision == absent
+            ("1.0-01", "1.0-1"),
+        ] {
+            assert!(version_equal(a, b), "{a} should equal {b}");
+        }
+        // Unequal pairs — incl. '~' which must NOT be skipped.
+        for (a, b) in [
+            ("1.0", "1.1"),
+            ("1:1.0", "2.0"),
+            ("1.0~a", "1.0a"), // '~' sorts before 'a' — NOT equal
+            ("1.0~~", "1.0~"),
+            ("1.0-0~x", "1.0"),
+            ("1.0-0a", "1.0"),
+            ("2.10", "2.9"),
+        ] {
+            assert!(!version_equal(a, b), "{a} should NOT equal {b}");
+        }
+    }
 }

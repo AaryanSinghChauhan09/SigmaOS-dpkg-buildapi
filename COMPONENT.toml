@@ -1,0 +1,16 @@
+[component]
+name = "SigmaOS-dpkg-buildapi"
+tier = 2
+stability = "beta"
+language = "rust"
+description = "dpkg-buildapi-compatible dpkg build API level reporter"
+upstream = []
+
+[contract]
+provides = ["dpkg-buildapi", "sigmaos-dpkg-buildapi"]
+depends_on = ["SigmaOS-dpkg-architecture"]
+
+[maturity]
+status = "Implemented"
+test_evidence = "cargo test; 82/82 differential scenarios vs real dpkg-buildapi 1.22.6"
+next_milestone = "Dpkg::Deps full grammar parity"

@@ -8,24 +8,27 @@ state. Regenerate rather than hand-editing; per-repo truth lives in
 
 - **Component:** SigmaOS-dpkg-buildapi
 - **Description:** dpkg-buildapi-compatible dpkg build API level reporter
-- **Implementation:** Rust crate — 2 source file(s), ~641 LOC
+- **Implementation:** Rust crate — 2 source file(s), ~657 LOC
 - **Language:** rust · **Maturity:** Implemented
 - **Tests:** `tests/` present · **CI workflows:** 0
-- **Last commit:** dpkg-buildapi: build API level reporter, 82/82 diff-verified (2026-12-09)
+- **Last commit:** buildapi: fix verrevcmp '~'-skip false-equality + canonical ordering (2026-12-09)
 - **Working tree:** clean
 
 ## Connection status
 
 - **Origin:** https://github.com/AaryanSinghChauhan09/SigmaOS-dpkg-buildapi.git
 - **Unpushed commits:** 0
-- **Registry:** NOT in COMPONENTS.toml
+- **Registry:** declared in COMPONENTS.toml
 - **Interconnect:** `tools-sigmaos.sh` present
 - **Provides:** dpkg-buildapi, sigmaos-dpkg-buildapi
 - **Depends on:** SigmaOS-dpkg-architecture
 
 ## AI agent rules for future development
 
-Inspired by: SigmaOS fleet conventions (distro-grade engineering discipline)
+Inspired by: dpkg-buildapi (dpkg-dev)
+- Study the named open-source counterpart(s) for interface,
+  edge-case, and packaging conventions; adopt what fits SigmaOS
+  identity and record deliberate divergences in the wiki.
 Fleet-wide rules (apply to every change in this repo):
 
 - SigmaOS-native code and docs only — no upstream project references;

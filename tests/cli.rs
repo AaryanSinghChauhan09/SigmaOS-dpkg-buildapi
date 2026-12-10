@@ -146,3 +146,69 @@ fn cli_surface() {
     assert_eq!(rc, 2);
     assert!(err.contains("no arguments accepted"));
 }
+
+#[test]
+fn env_var_dpkg_build_api_overrides_control() {
+    // Arrange: use the actual binary so we can set a clean env without
+    // affecting parallel tests (std::env::set_var is not thread-safe).
+    let bin = env!("CARGO_BIN_EXE_dpkg-buildapi");
+    let (dir, carg) = fixture("Source: f\n");
+    // Act: control says level 0, but env overrides to 1
+    let out = std::process::Command::new(bin)
+        .arg(&carg)
+        .env("DPKG_BUILD_API", "1")
+        .output()
+        .unwrap();
+    let _ = std::fs::remove_dir_all(&dir);
+    // Assert
+    assert!(out.status.success());
+    assert_eq!(String::from_utf8(out.stdout).unwrap(), "1\n");
+}
+
+#[test]
+fn env_var_dpkg_build_api_invalid_value_exits_nonzero() {
+    // Arrange: use the binary with an out-of-range DPKG_BUILD_API value
+    let bin = env!("CARGO_BIN_EXE_dpkg-buildapi");
+    let (dir, carg) = fixture("Source: f\n");
+    // Act
+    let out = std::process::Command::new(bin)
+        .arg(&carg)
+        .env("DPKG_BUILD_API", "99")
+        .output()
+        .unwrap();
+    let _ = std::fs::remove_dir_all(&dir);
+    // Assert: invalid level is rejected with a nonzero exit
+    assert!(!out.status.success(), "expected nonzero exit for level 99");
+    let err_str = String::from_utf8(out.stderr).unwrap();
+    assert!(
+        err_str.contains("error:"),
+        "expected error in stderr: {err_str}"
+    );
+}
+
+#[test]
+fn missing_control_file_exits_nonzero() {
+    // Arrange: pass a path to a file that does not exist
+    let absent = "/tmp/does-not-exist-bapi-test/control";
+    let argv = vec![format!("-c{absent}")];
+    let mut out = Vec::new();
+    let mut err = Vec::new();
+    // Act
+    let rc = ba::execute(&argv, "dpkg-buildapi", &mut out, &mut err);
+    // Assert
+    assert_ne!(rc, 0);
+    let err_str = String::from_utf8(err).unwrap();
+    assert!(err_str.contains("error:"), "expected error: {err_str}");
+}
+
+#[test]
+fn version_output_contains_dpkg_buildapi() {
+    // Arrange + Act
+    let (out, _err, rc) = run("", &["--version"]);
+    // Assert
+    assert_eq!(rc, 0);
+    assert!(
+        out.contains("dpkg-buildapi"),
+        "version should mention dpkg-buildapi: {out}"
+    );
+}

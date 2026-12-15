@@ -9,7 +9,7 @@
 //! `get_build_api`.
 
 use std::io::{IsTerminal, Write};
-use std::sync::atomic::{AtomicI32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 use std::sync::OnceLock;
 
 pub const PROG: &str = "dpkg-buildapi";
@@ -24,32 +24,42 @@ const VERSION: &str = "Debian dpkg-buildapi version 1.22.6.\n";
 // ---------------------------------------------------------------------------
 
 static LAST_ERRNO: AtomicI32 = AtomicI32::new(0);
-static USE_COLOR: OnceLock<bool> = OnceLock::new();
+static USE_COLOR: OnceLock<(bool, bool)> = OnceLock::new();
+static PROBE_DONE: AtomicBool = AtomicBool::new(false);
 
 fn record_errno(e: &std::io::Error) {
     LAST_ERRNO.store(e.raw_os_error().unwrap_or(0), Ordering::Relaxed);
 }
 
 /// `setup_color()` — cached. Auto probes `-t *STDOUT or -t *STDERR`:
-/// a non-tty stdout probe stores ENOTTY in `$!` before stderr is tried.
-fn use_color() -> bool {
+/// a non-tty stdout probe sets `$!` to ENOTTY before stderr is tried.
+/// Returns (use_color, probe_set_entty).
+fn color_probe() -> (bool, bool) {
     *USE_COLOR.get_or_init(|| {
         let mode = std::env::var("DPKG_COLORS").unwrap_or_else(|_| "auto".to_string());
         if mode == "auto" {
             if std::io::stdout().is_terminal() {
-                true
+                (true, false)
             } else {
-                LAST_ERRNO.store(25, Ordering::Relaxed);
-                std::io::stderr().is_terminal()
+                (std::io::stderr().is_terminal(), true)
             }
         } else {
-            mode == "always"
+            (mode == "always", false)
         }
     })
 }
 
+fn use_color() -> bool {
+    color_probe().0
+}
+
+/// First diagnostic of a run replays the probe's `$!` side effect; later
+/// probes are cached like perl's `state` variable.
 fn report_probe() {
-    use_color();
+    let (_, set_entty) = color_probe();
+    if set_entty && !PROBE_DONE.swap(true, Ordering::Relaxed) {
+        LAST_ERRNO.store(25, Ordering::Relaxed);
+    }
 }
 
 /// `report_pretty` — Term::ANSIColor colored() output.
@@ -1152,6 +1162,10 @@ fn run(args: &[String], prog: &str, out: &mut dyn Write, err: &mut dyn Write) ->
 /// return perl's `$!`-derived exit status (the diagnostic was already
 /// printed by `fatal_error`).
 pub fn execute(args: &[String], prog: &str, out: &mut dyn Write, err: &mut dyn Write) -> i32 {
+    // Fresh-process semantics: $! starts clear and setup_color's ENOTTY
+    // side effect replays on this run's first diagnostic.
+    LAST_ERRNO.store(0, Ordering::Relaxed);
+    PROBE_DONE.store(false, Ordering::Relaxed);
     match run(args, prog, out, err) {
         Ok(rc) => rc,
         Err(_) => die_status(),

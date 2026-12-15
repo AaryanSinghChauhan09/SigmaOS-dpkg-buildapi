@@ -4,6 +4,7 @@ use sigmaos_dpkg_buildapi as ba;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 static COUNTER: AtomicUsize = AtomicUsize::new(0);
+static EXEC_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 fn fixture(control: &str) -> (std::path::PathBuf, String) {
     let n = COUNTER.fetch_add(1, Ordering::SeqCst);
@@ -21,6 +22,9 @@ fn run(control: &str, extra: &[&str]) -> (String, String, i32) {
     argv.extend(extra.iter().map(|s| s.to_string()));
     let mut out = Vec::new();
     let mut err = Vec::new();
+    // LAST_ERRNO/USE_COLOR are process-global; serialize executions so
+    // parallel tests cannot corrupt each other's perl-$! exit status.
+    let _guard = EXEC_LOCK.lock().unwrap();
     let rc = ba::execute(&argv, "dpkg-buildapi", &mut out, &mut err);
     std::fs::remove_dir_all(&dir).unwrap();
     (
@@ -194,6 +198,9 @@ fn missing_control_file_exits_nonzero() {
     let mut out = Vec::new();
     let mut err = Vec::new();
     // Act
+    // LAST_ERRNO/USE_COLOR are process-global; serialize executions so
+    // parallel tests cannot corrupt each other's perl-$! exit status.
+    let _guard = EXEC_LOCK.lock().unwrap();
     let rc = ba::execute(&argv, "dpkg-buildapi", &mut out, &mut err);
     // Assert
     assert_ne!(rc, 0);

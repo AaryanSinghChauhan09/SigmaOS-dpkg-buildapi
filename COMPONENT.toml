@@ -12,5 +12,5 @@ depends_on = ["SigmaOS-dpkg-architecture"]
 
 [maturity]
 status = "Implemented"
-test_evidence = "cargo test; 82/82 differential scenarios vs real dpkg-buildapi 1.22.6"
-next_milestone = "Dpkg::Deps full grammar parity"
+test_evidence = "cargo test (8 tests); 265/265 differential scenarios vs real dpkg-buildapi 1.22.6ubuntu6.6 (stdout/stderr/rc byte-identical)"
+next_milestone = "dpkg-dev script family parity sweep"

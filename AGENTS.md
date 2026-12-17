@@ -42,3 +42,7 @@ cargo fmt --check
   checked at close (subprocerr), directory → "cannot close".
 - Differential-verified: 265/265 scenarios identical vs real
   dpkg-buildapi 1.22.6ubuntu6.6 (stdout/stderr/rc).
+
+## Repository Skill
+
+- Read `.agents/skills/sigmaos-dpkg-buildapi-maintenance/SKILL.md` before changing code, tests, manifests, or documentation.

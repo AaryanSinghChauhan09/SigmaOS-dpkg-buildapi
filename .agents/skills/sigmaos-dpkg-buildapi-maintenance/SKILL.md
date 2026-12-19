@@ -1,6 +1,6 @@
 ---
 name: sigmaos-dpkg-buildapi-maintenance
-description: Maintain SigmaOS-dpkg-buildapi (system): dpkg-buildapi-compatible dpkg build API level reporter
+description: "Maintain SigmaOS-dpkg-buildapi (system): dpkg-buildapi-compatible dpkg build API level reporter"
 ---
 
 # SigmaOS-dpkg-buildapi Maintenance & Parity Skill

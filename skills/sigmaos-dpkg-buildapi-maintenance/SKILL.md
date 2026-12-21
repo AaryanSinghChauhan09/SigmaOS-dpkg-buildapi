@@ -19,18 +19,18 @@ Use this skill whenever modifying `SigmaOS-dpkg-buildapi` code, tests, manifests
 | **Category** | Package Management |
 | **Language** | rust |
 | **License** | GPL-3.0-or-later |
-| **Tier** | Not recorded |
+| **Tier** | Tier 2 |
 | **Provides** | "dpkg-buildapi", "sigmaos-dpkg-buildapi" |
 | **Depends on** | "SigmaOS-dpkg-architecture" |
 
 ## 2. Current Status
 
-- **Working State:** Not recorded
-- **Maturity:** Not recorded
-- **Test Evidence:** Not recorded
-- **Next Milestone:** Not recorded
-- **CI Workflows:** Not recorded
-- **Git State:** Not recorded
+- **Working State:** Faithful port of dpkg-buildapi 1.22.6 perl script + Dpkg::BuildAPI
+- **Maturity:** Production-ready for supported option surface
+- **Test Evidence:** 8 cargo tests + 265/265 differential scenarios identical vs real dpkg-buildapi 1.22.6ubuntu6.6
+- **Next Milestone:** Track upstream dpkg changes; extend coverage if new options land
+- **CI Workflows:** .github/workflows/ci.yml
+- **Git State:** `main` @ fe2ba7d (uncommitted changes present)
 
 ## 3. Rules & Guidelines
 

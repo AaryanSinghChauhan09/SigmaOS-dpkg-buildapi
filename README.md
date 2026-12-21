@@ -28,6 +28,20 @@ dpkg-dev script family parity sweep
 
 cargo test (8 tests); 265/265 differential scenarios vs real dpkg-buildapi 1.22.6ubuntu6.6 (stdout/stderr/rc byte-identical)
 
+## Quick start
+
+```sh
+cargo build --release
+cargo run --release -- --help
+# or install: cargo install --path .
+```
+
+## What's next
+
+- Declared next milestone: dpkg-dev script family parity sweep
+- Harden edge cases, extend differential tests against the reference behavior, and wire the component into the ISO image / dependent suites.
+- Agent entry points: `AGENTS.md` (rules), `STATUS.md` (current state + fleet connections), `COMPONENT.toml` (contract), `wiki/` (full docs).
+
 ## Build & Test
 
 ```sh

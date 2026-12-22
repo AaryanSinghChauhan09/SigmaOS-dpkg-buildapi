@@ -19,7 +19,7 @@
 
 ## 2. Connection Status (SigmaOS Fleet Interconnectivity)
 
-- **Provides:** `dpkg-buildapi`, `sigmaos-dpkg-buildapi`
+- **Provides:** dpkg-buildapi, sigmaos-dpkg-buildapi
 - **Consolidation / Suite Status:** Standalone (not part of a consolidated suite in `CONSOLIDATION.toml`)
 - **Fleet Control Plane (`SigmaOS`):** `tools-sigmaos.sh` Present · `AGENTS.md` Present · `COMPONENTS.toml` Not Registered
 - **GitHub Wiki Staging (`wiki/`):** Missing

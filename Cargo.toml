@@ -3,7 +3,7 @@ name = "sigmaos-dpkg-buildapi"
 version = "0.1.0"
 edition = "2021"
 license = "GPL-3.0-or-later"
-description = "dpkg-buildapi-compatible Debian build API level reporter"
+description = "dpkg-buildapi-compatible dpkg build API level reporter"
 
 [lib]
 name = "sigmaos_dpkg_buildapi"

@@ -82,7 +82,7 @@ fn die_status() -> i32 {
 }
 
 /// Marker for perl `die` after the diagnostic was already printed.
-struct Die;
+pub struct Die;
 
 /// `report(REPORT_ERROR, ...)` — progname 'bold', typename 'bold red'.
 fn report_error(err: &mut dyn Write, prog: &str, msg: &str) {
@@ -1087,75 +1087,124 @@ fn run(args: &[String], prog: &str, out: &mut dyn Write, err: &mut dyn Write) ->
     }
 
     // get_build_api($ctrl)
-    // Dpkg::BuildEnv::has = exists $ENV{...}
-    let level = if std::env::var_os("DPKG_BUILD_API").is_some() {
-        std::env::var("DPKG_BUILD_API").unwrap_or_default()
-    } else {
-        match &source {
-            None => "0".to_string(),
-            Some(src) => {
-                // deps_concat(map {$src->{$_}} qw(BD BDI BDA))
-                let mut lists: Vec<&str> = Vec::new();
-                for f in ["Build-Depends", "Build-Depends-Indep", "Build-Depends-Arch"] {
-                    if let Some(v) = src.get(f) {
-                        lists.push(v);
-                    }
-                }
-                let dep_text = lists.join(", ");
-                let host_arch = native_arch();
-                // DEB_BUILD_PROFILES: has → split ' ', else empty
-                let active_profiles: Vec<String> = match std::env::var_os("DEB_BUILD_PROFILES") {
-                    Some(v) => v
-                        .to_string_lossy()
-                        .split(is_pspace)
-                        .filter(|s| !s.is_empty())
-                        .map(|s| s.to_string())
-                        .collect(),
-                    None => Vec::new(),
-                };
-                match deps_parse(&dep_text, prog, ctx.err, &host_arch, &active_profiles)? {
-                    None => "0".to_string(), // undef → DEFAULT, early return
-                    Some(root) => {
-                        let mut api_deps: Vec<(Option<String>, Option<String>)> = Vec::new();
-                        iterate(&root, &mut |dep| {
-                            if dep.package == "dpkg-build-api" {
-                                api_deps.push((dep.relation.clone(), dep.version.clone()));
-                            }
-                            Ok(())
-                        })?;
-                        let mut level: Option<String> = None;
-                        for (relation, version) in api_deps {
-                            match relation.as_deref() {
-                                Some("=") => {}
-                                _ => {
-                                    return Err(fatal_error(
-                                        ctx.err,
-                                        prog,
-                                        "dpkg build API level needs an exact version",
-                                    ));
-                                }
-                            }
-                            if let (Some(old), Some(v)) = (&level, &version) {
-                                if !version_equal(old, v) {
-                                    return Err(fatal_error(
-                                        ctx.err,
-                                        prog,
-                                        &format!(
-                                            "dpkg build API level with conflicting versions: {old} vs {v}"
-                                        ),
-                                    ));
-                                }
-                            }
-                            level = version.or(level);
-                        }
-                        level.unwrap_or_else(|| "0".to_string())
-                    }
-                }
-            }
-        }
+    let level = match &source {
+        None => get_build_api_level(&|_| None, false, prog, ctx.err)?,
+        Some(src) => get_build_api_level(
+            &|name| src.get(name).map(|s| s.to_string()),
+            true,
+            prog,
+            ctx.err,
+        )?,
     };
 
     finish_level(&level, &mut ctx)
+}
+
+/// `get_build_api($ctrl)` — resolves and validates the dpkg build API
+/// level without printing it. `field(name)` resolves a source-stanza
+/// field (case-insensitive) to its raw value; `has_ctrl` models whether
+/// a control object was passed at all (perl `defined $ctrl`). Fatal
+/// perl `die`s print the diagnostic and return [`Die`].
+pub fn get_build_api_level(
+    field: &dyn Fn(&str) -> Option<String>,
+    has_ctrl: bool,
+    prog: &str,
+    err: &mut dyn Write,
+) -> Result<String, Die> {
+    // Dpkg::BuildEnv::has = exists $ENV{...}
+    if std::env::var_os("DPKG_BUILD_API").is_some() {
+        return validate_level(
+            std::env::var("DPKG_BUILD_API").unwrap_or_default(),
+            prog,
+            err,
+        );
+    }
+    if !has_ctrl {
+        return validate_level("0".into(), prog, err);
+    }
+    // deps_concat(map {$src->{$_}} qw(BD BDI BDA))
+    let mut lists: Vec<String> = Vec::new();
+    for f in ["Build-Depends", "Build-Depends-Indep", "Build-Depends-Arch"] {
+        if let Some(v) = field(f) {
+            lists.push(v);
+        }
+    }
+    let dep_text = lists.join(", ");
+    if dep_text.is_empty() {
+        return validate_level("0".into(), prog, err);
+    }
+    let host_arch = native_arch();
+    // DEB_BUILD_PROFILES: has → split ' ', else empty
+    let active_profiles: Vec<String> = match std::env::var_os("DEB_BUILD_PROFILES") {
+        Some(v) => v
+            .to_string_lossy()
+            .split(is_pspace)
+            .filter(|s| !s.is_empty())
+            .map(|s| s.to_string())
+            .collect(),
+        None => Vec::new(),
+    };
+    match deps_parse(&dep_text, prog, err, &host_arch, &active_profiles)? {
+        None => validate_level("0".into(), prog, err), // undef → DEFAULT, early return
+        Some(root) => {
+            let mut api_deps: Vec<(Option<String>, Option<String>)> = Vec::new();
+            iterate(&root, &mut |dep| {
+                if dep.package == "dpkg-build-api" {
+                    api_deps.push((dep.relation.clone(), dep.version.clone()));
+                }
+                Ok(())
+            })?;
+            let mut level: Option<String> = None;
+            for (relation, version) in api_deps {
+                match relation.as_deref() {
+                    Some("=") => {}
+                    _ => {
+                        return Err(fatal_error(
+                            err,
+                            prog,
+                            "dpkg build API level needs an exact version",
+                        ));
+                    }
+                }
+                if let (Some(old), Some(v)) = (&level, &version) {
+                    if !version_equal(old, v) {
+                        return Err(fatal_error(
+                            err,
+                            prog,
+                            &format!(
+                                "dpkg build API level with conflicting versions: {old} vs {v}"
+                            ),
+                        ));
+                    }
+                }
+                level = version.or(level);
+            }
+            validate_level(level.unwrap_or_else(|| "0".into()), prog, err)
+        }
+    }
+}
+
+/// Level validation shared by `get_build_api` and the CLI output path.
+fn validate_level(level: String, prog: &str, err: &mut dyn Write) -> Result<String, Die> {
+    if level.is_empty() || !level.bytes().all(|b| b.is_ascii_digit()) {
+        return Err(fatal_error(
+            err,
+            prog,
+            &format!("invalid dpkg build API level '{level}'"),
+        ));
+    }
+    let stripped = level.trim_start_matches('0');
+    let stripped = if stripped.is_empty() { "0" } else { stripped };
+    if stripped.len() > MAX_BUILD_API.len()
+        || (stripped.len() == MAX_BUILD_API.len() && stripped > MAX_BUILD_API)
+    {
+        return Err(fatal_error(
+            err,
+            prog,
+            &format!("dpkg build API level '{level}' greater than max '{MAX_BUILD_API}'"),
+        ));
+    }
+    Ok(level)
 }
 
 /// Run dpkg-buildapi. `args` excludes argv[0]. Fatal perl `die`s

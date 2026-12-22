@@ -6,7 +6,7 @@ dpkg-buildapi-compatible dpkg build API level reporter
 
 SigmaOS-dpkg-buildapi is a SigmaOS component. **Language:** rust · **Tier:** 2 · **Stability:** beta
 
-**Provides:** `dpkg-buildapi` `sigmaos-dpkg-buildapi`
+**Provides:** `dpkg-buildapi`, `sigmaos-dpkg-buildapi`
 
 **Depends on:** `SigmaOS-dpkg-architecture`
 

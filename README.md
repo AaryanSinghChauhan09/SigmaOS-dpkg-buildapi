@@ -2,7 +2,7 @@
 
 - **Description:** dpkg-buildapi-compatible dpkg build API level reporter
 - **Language:** rust · **Maturity:** Implemented
-- **Implementation:** Rust crate — 2 source file(s), ~1222 non-empty LOC
+- **Implementation:** Rust crate — 2 source file(s), ~1271 non-empty LOC
 - **Tests:** `tests/` present
 - **Provides:** `dpkg-buildapi`, `sigmaos-dpkg-buildapi`
 - **Depends on:** `SigmaOS-dpkg-architecture`

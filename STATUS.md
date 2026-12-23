@@ -66,6 +66,14 @@ Architectural and reliability patterns inspired by mature open-source components
 2. Add typed request/response schema validation, backpressure limits, and graceful cancellation tests.
 3. Verify end-to-end API contracts against dependent SigmaOS web/app components.
 
+### Debian-Track Readiness (Debian/Mint-style stability)
+
+1. **dpkg parity** — this is a `dpkg-dev`/`debhelper`-family tool; keep
+   semantics aligned with Debian trixie's `dpkg` so packages built for
+   `trixie-sigmaos` remain installable by stock `dpkg`.
+2. **Verification** — validate generated control fields and build
+   artifacts with `dpkg-deb --info`/`lintian` in CI.
+
 <!-- sigmaos-whats-next:begin -->
 
 ## What's next

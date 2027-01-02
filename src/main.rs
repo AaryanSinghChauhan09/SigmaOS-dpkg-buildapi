@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 //! dpkg-buildapi CLI — drop-in compatible with the reference tool.
 
 use sigmaos_dpkg_buildapi as ba;

@@ -1,6 +1,7 @@
 ## SigmaOS-dpkg-buildapi
 
 - [Home](Home.md)
+- [Development-Plan](Development-Plan.md) — SigmaOS-dpkg-buildapi — Development Plan
 - [dpkg-buildapi_Wiki](dpkg-buildapi_Wiki.md) — SigmaOS-dpkg-buildapi Component Wiki
 
 ## Fleet
